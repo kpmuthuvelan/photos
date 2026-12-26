@@ -296,6 +296,12 @@ const lightboxImage = document.getElementById('lightboxImage');
 const lightboxFilename = document.getElementById('lightboxFilename');
 const lightboxVideo = document.getElementById('lightboxVideo');
 
+const supportedExtensions = new Set([
+    'jpg', 'jpeg', 'png', 'gif', 'webp',
+    'mp4', 'mov', 'avi', 'webm',
+    'm4v', 'heic', 'heif'
+]);
+
 /* Utilities */
 
 function isVideo(path) {
@@ -425,55 +431,31 @@ function renderGallery() {
         getParentFolder(item.path) === currentFolder
     );
     
-    imageList.forEach((file, index) => {
+    	
+    imageList = repositoryTree.filter(item => {
     
-        const card = document.createElement('div');
-        card.className = 'card';
+        if (item.type !== 'blob') return false;
     
-        const rawUrl = buildRawUrl(file.path);
-    
-        let media;
-    
-        if (isVideo(file.path)) {
-    
-            media = document.createElement('video');
-    
-            media.src = rawUrl;
-            media.preload = 'metadata';
-            media.muted = true;
-            media.playsInline = true;
-    
-        } else {
-    
-            media = document.createElement('img');
-    
-            media.src = rawUrl;
-            media.alt = getFileName(file.path);
-            media.loading = 'lazy';
+        if (getParentFolder(item.path) !== currentFolder) {
+            return false;
         }
     
-        media.addEventListener('click', () => {
-            showImage(index);
-        });
+        const filename = item.path.split('/').pop();
     
-        const title = document.createElement('p');
-        const strong = document.createElement('strong');
+        const extension = filename
+            .split('.')
+            .pop()
+            .trim()
+            .toLowerCase();
     
-        strong.textContent =
-            `${isVideo(file.path) ? '🎬 Video' : '🖼️ Photo'} #${String(index + 1).padStart(3, '0')}`;
-    
-        title.appendChild(strong);
-    
-        const filename = document.createElement('p');
-        filename.textContent = getFileName(file.path);
-    
-        card.appendChild(media);
-        card.appendChild(title);
-        card.appendChild(filename);
-    
-        gallery.appendChild(card);
+        return supportedExtensions.has(extension);
     });
-    
+	
+	console.log("Current folder:", currentFolder);
+	console.log("Matching media files:", imageList.length);
+	console.log("First matching file:", imageList[0]);
+    	
+	
     folders.sort((a, b) =>
         a.path.localeCompare(b.path)
     );
@@ -519,6 +501,8 @@ function renderGallery() {
     });
 
     /* Image cards */
+	
+	
 
     imageList.forEach((file, index) => {
 
