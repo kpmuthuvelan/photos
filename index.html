@@ -77,6 +77,29 @@ h1 {
     box-shadow: 0 2px 5px rgba(0,0,0,0.1);
 }
 
+.card video {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+    border-radius: 4px;
+    cursor: pointer;
+    background: black;
+}
+
+.lightbox video {
+    max-width: 75vw;
+    max-height: 85vh;
+    object-fit: contain;
+}
+
+@media (max-width: 768px) {
+    .lightbox video {
+        max-width: 90vw;
+        max-height: 60vh;
+    }
+}
+
+
 .card img {
     width: 100%;
     height: 200px;
@@ -225,7 +248,15 @@ h1 {
 <div class="lightbox" id="lightbox">
     <div class="lightbox-content">
 
-        <img id="lightboxImage" src="" alt="">
+        <img id="lightboxImage" src="" alt="" style="display:none">
+
+        <video
+            id="lightboxVideo"
+            controls
+            playsinline
+            preload="metadata"
+            style="display:none">
+        </video>
 
         <div class="side-panel">
 
@@ -263,8 +294,18 @@ const breadcrumb = document.getElementById('breadcrumb');
 const lightbox = document.getElementById('lightbox');
 const lightboxImage = document.getElementById('lightboxImage');
 const lightboxFilename = document.getElementById('lightboxFilename');
+const lightboxVideo = document.getElementById('lightboxVideo');
 
 /* Utilities */
+
+function isVideo(path) {
+    return /\.(mp4|mov|avi|webm)$/i.test(path);
+}
+
+function isImage(path) {
+    return /\.(jpg|jpeg|png|gif|webp)$/i.test(path);
+}
+
 
 function buildRawUrl(path) {
     const encodedPath = path
@@ -383,13 +424,56 @@ function renderGallery() {
         item.type === 'tree' &&
         getParentFolder(item.path) === currentFolder
     );
-
-    imageList = repositoryTree.filter(item =>
-        item.type === 'blob' &&
-        /\.(jpg|jpeg|avi|mp4|mov)$/i.test(item.path) &&
-        getParentFolder(item.path) === currentFolder
-    );
-
+    
+    imageList.forEach((file, index) => {
+    
+        const card = document.createElement('div');
+        card.className = 'card';
+    
+        const rawUrl = buildRawUrl(file.path);
+    
+        let media;
+    
+        if (isVideo(file.path)) {
+    
+            media = document.createElement('video');
+    
+            media.src = rawUrl;
+            media.preload = 'metadata';
+            media.muted = true;
+            media.playsInline = true;
+    
+        } else {
+    
+            media = document.createElement('img');
+    
+            media.src = rawUrl;
+            media.alt = getFileName(file.path);
+            media.loading = 'lazy';
+        }
+    
+        media.addEventListener('click', () => {
+            showImage(index);
+        });
+    
+        const title = document.createElement('p');
+        const strong = document.createElement('strong');
+    
+        strong.textContent =
+            `${isVideo(file.path) ? '🎬 Video' : '🖼️ Photo'} #${String(index + 1).padStart(3, '0')}`;
+    
+        title.appendChild(strong);
+    
+        const filename = document.createElement('p');
+        filename.textContent = getFileName(file.path);
+    
+        card.appendChild(media);
+        card.appendChild(title);
+        card.appendChild(filename);
+    
+        gallery.appendChild(card);
+    });
+    
     folders.sort((a, b) =>
         a.path.localeCompare(b.path)
     );
@@ -477,7 +561,7 @@ function renderGallery() {
 
 /* Lightbox */
 
-function showImage(index) {
+function showImageold(index) {
 
     if (imageList.length === 0) return;
 
@@ -504,6 +588,56 @@ function showImage(index) {
     lightbox.style.display = 'flex';
 }
 
+
+function showImage(index) {
+
+    if (imageList.length === 0) return;
+
+    currentIndex = index;
+
+    const file = imageList[index];
+    const rawUrl = buildRawUrl(file.path);
+
+    // Stop previous video
+    lightboxVideo.pause();
+    lightboxVideo.removeAttribute('src');
+    lightboxVideo.load();
+
+    // Hide both media elements
+    lightboxImage.style.display = 'none';
+    lightboxVideo.style.display = 'none';
+
+    if (isVideo(file.path)) {
+
+        lightboxVideo.src = rawUrl;
+        lightboxVideo.style.display = 'block';
+        lightboxVideo.load();
+
+    } else {
+
+        lightboxImage.src = rawUrl;
+        lightboxImage.alt = getFileName(file.path);
+        lightboxImage.style.display = 'block';
+    }
+
+    lightboxFilename.textContent = '';
+
+    const title = document.createElement('strong');
+
+    title.textContent =
+        `${isVideo(file.path) ? 'Video' : 'Photo'} #${String(index + 1).padStart(3, '0')}`;
+
+    const path = document.createElement('div');
+    path.style.marginTop = '1rem';
+    path.textContent = file.path;
+
+    lightboxFilename.appendChild(title);
+    lightboxFilename.appendChild(path);
+
+    lightbox.style.display = 'flex';
+}
+
+
 function nextImage() {
 
     if (imageList.length === 0) return;
@@ -527,8 +661,13 @@ function prevImage() {
 
 function closeLightbox() {
 
-    lightbox.style.display = 'none';
+    lightboxVideo.pause();
+    lightboxVideo.removeAttribute('src');
+    lightboxVideo.load();
+
     lightboxImage.removeAttribute('src');
+
+    lightbox.style.display = 'none';
 }
 
 /* Navigation */
@@ -559,9 +698,20 @@ document.getElementById('closeBtn')
 
 /* Keyboard controls */
 
+
 document.addEventListener('keydown', e => {
 
     if (lightbox.style.display !== 'flex') return;
+
+    if (e.key === 'Escape') {
+        closeLightbox();
+        return;
+    }
+
+    // Allow video controls to handle keyboard events
+    if (document.activeElement === lightboxVideo) {
+        return;
+    }
 
     if (e.key === 'ArrowRight') {
         nextImage();
@@ -570,11 +720,8 @@ document.addEventListener('keydown', e => {
     if (e.key === 'ArrowLeft') {
         prevImage();
     }
-
-    if (e.key === 'Escape') {
-        closeLightbox();
-    }
 });
+
 
 /* Initialize */
 
