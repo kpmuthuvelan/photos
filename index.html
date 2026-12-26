@@ -552,11 +552,23 @@ function renderGallery() {
         gallery.appendChild(card);
     });
 
+    
     if (folders.length === 0 && imageList.length === 0) {
+    
+        const allFiles = repositoryTree.filter(item =>
+            item.type === 'blob' &&
+            getParentFolder(item.path) === currentFolder
+        );
+    
         const message = document.createElement('p');
-        message.textContent = 'This folder is empty.';
+    
+        message.textContent = allFiles.length > 0
+            ? `Found ${allFiles.length} files, but none match the supported media formats.`
+            : 'This folder is empty.';
+    
         gallery.appendChild(message);
     }
+    
 }
 
 /* Lightbox */
