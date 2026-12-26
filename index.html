@@ -454,7 +454,7 @@ function renderGallery() {
         const strong = document.createElement('strong');
 
         strong.textContent =
-            `Painting #${String(index + 1).padStart(3, '0')}`;
+            `Photo #${String(index + 1).padStart(3, '0')}`;
 
         title.appendChild(strong);
 
@@ -492,7 +492,7 @@ function showImage(index) {
 
     const title = document.createElement('strong');
     title.textContent =
-        `Painting #${String(index + 1).padStart(3, '0')}`;
+        `Photo #${String(index + 1).padStart(3, '0')}`;
 
     const path = document.createElement('div');
     path.style.marginTop = '1rem';
