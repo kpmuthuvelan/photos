@@ -386,7 +386,7 @@ function renderGallery() {
 
     imageList = repositoryTree.filter(item =>
         item.type === 'blob' &&
-        /\.(jpg|jpeg)$/i.test(item.path) &&
+        /\.(jpg|jpeg|avi|mp4|mov)$/i.test(item.path) &&
         getParentFolder(item.path) === currentFolder
     );
 
