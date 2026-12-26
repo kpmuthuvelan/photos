@@ -557,34 +557,6 @@ function renderGallery() {
 
 /* Lightbox */
 
-function showImageold(index) {
-
-    if (imageList.length === 0) return;
-
-    currentIndex = index;
-
-    const file = imageList[index];
-
-    lightboxImage.src = buildRawUrl(file.path);
-    lightboxImage.alt = getFileName(file.path);
-
-    lightboxFilename.textContent = '';
-
-    const title = document.createElement('strong');
-    title.textContent =
-        `Photo #${String(index + 1).padStart(3, '0')}`;
-
-    const path = document.createElement('div');
-    path.style.marginTop = '1rem';
-    path.textContent = file.path;
-
-    lightboxFilename.appendChild(title);
-    lightboxFilename.appendChild(path);
-
-    lightbox.style.display = 'flex';
-}
-
-
 function showImage(index) {
 
     if (imageList.length === 0) return;
@@ -599,15 +571,24 @@ function showImage(index) {
     lightboxVideo.removeAttribute('src');
     lightboxVideo.load();
 
-    // Hide both media elements
+    // Hide both elements
     lightboxImage.style.display = 'none';
     lightboxVideo.style.display = 'none';
 
     if (isVideo(file.path)) {
 
-        lightboxVideo.src = rawUrl;
         lightboxVideo.style.display = 'block';
+        lightboxVideo.controls = true;
+        lightboxVideo.preload = 'metadata';
+        lightboxVideo.playsInline = true;
+
+        lightboxVideo.src = rawUrl;
         lightboxVideo.load();
+
+        // Attempt playback after user clicks the video card
+        lightboxVideo.play().catch(error => {
+            console.warn("Video autoplay failed:", error);
+        });
 
     } else {
 
@@ -632,7 +613,6 @@ function showImage(index) {
 
     lightbox.style.display = 'flex';
 }
-
 
 function nextImage() {
 
@@ -665,6 +645,18 @@ function closeLightbox() {
 
     lightbox.style.display = 'none';
 }
+
+
+lightboxVideo.addEventListener('error', () => {
+
+    const error = lightboxVideo.error;
+
+    console.error('Video playback error:', {
+        code: error?.code,
+        message: error?.message,
+        src: lightboxVideo.currentSrc
+    });
+});
 
 /* Navigation */
 
