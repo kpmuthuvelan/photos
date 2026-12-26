@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<link
+    rel="stylesheet"
+    href="https://cdn.plyr.io/3.7.8/plyr.css">
+	
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Photo Gallery</title>
@@ -197,6 +201,25 @@ h1 {
     cursor: pointer;
 }
 
+.plyr {
+    width: 75vw;
+    max-height: 85vh;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.plyr video {
+    max-height: 85vh;
+    object-fit: contain;
+}
+
+@media (max-width: 768px) {
+    .plyr {
+        width: 90vw;
+        max-height: 60vh;
+    }
+}
+
 /* Mobile layout */
 
 @media (max-width: 768px) {
@@ -252,10 +275,9 @@ h1 {
 
         <video
             id="lightboxVideo"
-            controls
             playsinline
-            preload="metadata"
-            style="display:none">
+            controls
+            preload="metadata">
         </video>
 
         <div class="side-panel">
@@ -271,6 +293,8 @@ h1 {
         </div>
     </div>
 </div>
+
+<script src="https://cdn.plyr.io/3.7.8/plyr.js"></script>
 
 <script>
 
@@ -301,6 +325,41 @@ const supportedExtensions = new Set([
     'mp4', 'mov', 'avi', 'webm',
     'm4v', 'heic', 'heif'
 ]);
+
+
+const player = new Plyr('#lightboxVideo', {
+    controls: [
+        'play-large',
+        'restart',
+        'rewind',
+        'play',
+        'fast-forward',
+        'progress',
+        'current-time',
+        'duration',
+        'mute',
+        'volume',
+        'settings',
+        'pip',
+        'fullscreen'
+    ],
+
+    settings: [
+        'speed',
+        'loop'
+    ],
+
+    speed: {
+        selected: 1,
+        options: [0.5, 0.75, 1, 1.25, 1.5, 2]
+    },
+
+    keyboard: {
+        focused: true,
+        global: false
+    }
+});
+
 
 /* Utilities */
 
@@ -575,20 +634,26 @@ function showImage(index) {
     lightboxImage.style.display = 'none';
     lightboxVideo.style.display = 'none';
 
+    // Stop previous playback
+    player.pause();
+    
+    // Hide image and player
+    lightboxImage.style.display = 'none';
+    player.elements.container.style.display = 'none';
+
     if (isVideo(file.path)) {
 
-        lightboxVideo.style.display = 'block';
-        lightboxVideo.controls = true;
-        lightboxVideo.preload = 'metadata';
-        lightboxVideo.playsInline = true;
-
-        lightboxVideo.src = rawUrl;
-        lightboxVideo.load();
-
-        // Attempt playback after user clicks the video card
-        lightboxVideo.play().catch(error => {
-            console.warn("Video autoplay failed:", error);
-        });
+        player.elements.container.style.display = 'block';
+	    
+        player.source = {
+            type: 'video',
+            sources: [
+                {
+                    src: rawUrl,
+                    type: 'video/mp4'
+                }
+            ]
+        };
 
     } else {
 
@@ -637,6 +702,8 @@ function prevImage() {
 
 function closeLightbox() {
 
+    player.pause();
+	
     lightboxVideo.pause();
     lightboxVideo.removeAttribute('src');
     lightboxVideo.load();
@@ -645,7 +712,6 @@ function closeLightbox() {
 
     lightbox.style.display = 'none';
 }
-
 
 lightboxVideo.addEventListener('error', () => {
 
