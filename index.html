@@ -220,6 +220,43 @@ h1 {
     }
 }
 
+
+.media-container {
+    position: relative;
+    cursor: pointer;
+}
+
+.media-container img {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+    border-radius: 4px;
+    display: block;
+}
+
+.video-play-icon {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+
+    width: 60px;
+    height: 60px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: rgba(0, 0, 0, 0.65);
+    color: white;
+
+    border-radius: 50%;
+    font-size: 26px;
+
+    pointer-events: none;
+}
+
+
 /* Mobile layout */
 
 @media (max-width: 768px) {
@@ -364,7 +401,7 @@ const player = new Plyr('#lightboxVideo', {
 /* Utilities */
 
 function isVideo(path) {
-    return /\.(mp4|mov|avi|webm)$/i.test(path);
+    return /\.(mp4|mov|avi|webm|m4v)$/i.test(path);
 }
 
 function isImage(path) {
@@ -390,6 +427,24 @@ function getParentFolder(path) {
 function getFileName(path) {
     return path.split('/').pop();
 }
+
+function getVideoThumbnail(path) {
+
+    const thumbnailPath = path.replace(
+        /\.(avi|mov|mp4|webm|m4v)$/i,
+        '.jpg'
+    );
+
+    const exists = repositoryTree.some(item =>
+        item.type === 'blob' &&
+        item.path === thumbnailPath
+    );
+
+    return exists
+        ? buildRawUrl(thumbnailPath)
+        : null;
+}
+
 
 /* Load GitHub repository */
 
@@ -479,6 +534,26 @@ function renderBreadcrumb() {
     });
 }
 
+
+
+function getVideoThumbnail(path) {
+
+    const thumbnailPath = path.replace(
+        /\.(avi|mov|mp4|webm|m4v)$/i,
+        '.jpg'
+    );
+
+    const exists = repositoryTree.some(item =>
+        item.type === 'blob' &&
+        item.path === thumbnailPath
+    );
+
+    return exists
+        ? buildRawUrl(thumbnailPath)
+        : null;
+}
+
+
 /* Render folders and images */
 
 function renderGallery() {
@@ -489,8 +564,31 @@ function renderGallery() {
         item.type === 'tree' &&
         getParentFolder(item.path) === currentFolder
     );
+
+        
+    folders.forEach(folder => {
     
-    	
+        const card = document.createElement('div');
+        card.className = 'folder-card';
+    
+        const icon = document.createElement('div');
+        icon.className = 'folder-icon';
+        icon.textContent = '📁';
+    
+        const name = document.createElement('div');
+        name.className = 'folder-name';
+        name.textContent = getFileName(folder.path);
+    
+        card.appendChild(icon);
+        card.appendChild(name);
+    
+        card.addEventListener('click', () => {
+            openFolder(folder.path);
+        });
+    
+        gallery.appendChild(card);
+    });
+    
     imageList = repositoryTree.filter(item => {
     
         if (item.type !== 'blob') return false;
@@ -526,76 +624,110 @@ function renderGallery() {
     );
 
     /* Folder cards */
-
-    folders.forEach(folder => {
-
-        const card = document.createElement('div');
-        card.className = 'folder-card';
-        card.tabIndex = 0;
-        card.setAttribute('role', 'button');
-
-        const icon = document.createElement('div');
-        icon.className = 'folder-icon';
-        icon.textContent = '📁';
-
-        const name = document.createElement('div');
-        name.className = 'folder-name';
-        name.textContent = getFileName(folder.path);
-
-        card.appendChild(icon);
-        card.appendChild(name);
-
-        card.addEventListener('click', () => {
-            openFolder(folder.path);
-        });
-
-        card.addEventListener('keydown', e => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                openFolder(folder.path);
-            }
-        });
-
-        gallery.appendChild(card);
+	
+    const videoBasePaths = new Set(
+        imageList
+            .filter(file => isVideo(file.path))
+            .map(file =>
+                file.path.replace(/\.[^.]+$/, '').toLowerCase()
+            )
+    );
+    
+    imageList = imageList.filter(file => {
+    
+        if (!/\.jpg$/i.test(file.path)) {
+            return true;
+        }
+    
+        const basePath = file.path
+            .replace(/\.[^.]+$/, '')
+            .toLowerCase();
+    
+        return !videoBasePaths.has(basePath);
     });
-
-    /* Image cards */
-	
-	
-
+    
     imageList.forEach((file, index) => {
-
+    
         const card = document.createElement('div');
         card.className = 'card';
-
+    
+        const video = isVideo(file.path);
+    
+        // Media container
+        const mediaContainer = document.createElement('div');
+        mediaContainer.className = 'media-container';
+    
+        // Thumbnail
         const img = document.createElement('img');
-        img.src = buildRawUrl(file.path);
-        img.alt = getFileName(file.path);
+    
+        if (video) {
+    
+            const thumbnail = getVideoThumbnail(file.path);
+    
+            if (thumbnail) {
+                img.src = thumbnail;
+            } else {
+                // Default placeholder
+                img.src =
+                    'data:image/svg+xml;charset=UTF-8,' +
+                    encodeURIComponent(
+                        '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270">' +
+                        '<rect width="100%" height="100%" fill="#222"/>' +
+                        '<text x="50%" y="50%" fill="white" font-size="70" text-anchor="middle" dominant-baseline="middle">▶</text>' +
+                        '</svg>'
+                    );
+            }
+    
+            img.alt = 'Video: ' + getFileName(file.path);
+    
+        } else {
+    
+            img.src = buildRawUrl(file.path);
+            img.alt = getFileName(file.path);
+        }
+    
         img.loading = 'lazy';
-
-        img.addEventListener('click', () => {
+    
+        mediaContainer.appendChild(img);
+    
+        // Play icon for videos
+        if (video) {
+    
+            const playIcon = document.createElement('div');
+            playIcon.className = 'video-play-icon';
+            playIcon.textContent = '▶';
+    
+            mediaContainer.appendChild(playIcon);
+        }
+    
+        // Open lightbox
+        mediaContainer.addEventListener('click', () => {
             showImage(index);
         });
-
+    
+        // Title
         const title = document.createElement('p');
         const strong = document.createElement('strong');
-
+    
         strong.textContent =
-            `Photo #${String(index + 1).padStart(3, '0')}`;
-
+            `${video ? 'Video' : 'Photo'} #${String(index + 1).padStart(3, '0')}`;
+    
         title.appendChild(strong);
-
+    
+        // Filename
         const filename = document.createElement('p');
         filename.textContent = getFileName(file.path);
-
-        card.appendChild(img);
+    
+        card.appendChild(mediaContainer);
         card.appendChild(title);
         card.appendChild(filename);
-
+    
         gallery.appendChild(card);
     });
+	
 
-    
+	
+	
     if (folders.length === 0 && imageList.length === 0) {
     
         const allFiles = repositoryTree.filter(item =>
@@ -614,6 +746,30 @@ function renderGallery() {
     
 }
 
+function getVideoMimeType(path) {
+
+    const extension = path.split('.').pop().toLowerCase();
+
+    switch (extension) {
+
+        case 'mp4':
+        case 'm4v':
+            return 'video/mp4';
+
+        case 'webm':
+            return 'video/webm';
+
+        case 'mov':
+            return 'video/quicktime';
+
+        case 'avi':
+            return 'video/x-msvideo';
+
+        default:
+            return '';
+    }
+}
+
 /* Lightbox */
 
 function showImage(index) {
@@ -624,50 +780,55 @@ function showImage(index) {
 
     const file = imageList[index];
     const rawUrl = buildRawUrl(file.path);
-
-    // Stop previous video
-    lightboxVideo.pause();
-    lightboxVideo.removeAttribute('src');
-    lightboxVideo.load();
-
-    // Hide both elements
-    lightboxImage.style.display = 'none';
-    lightboxVideo.style.display = 'none';
+    const video = isVideo(file.path);
 
     // Stop previous playback
     player.pause();
-    
-    // Hide image and player
+
+    // Hide both media containers
     lightboxImage.style.display = 'none';
     player.elements.container.style.display = 'none';
 
-    if (isVideo(file.path)) {
+    if (video) {
 
+        // Show Plyr
         player.elements.container.style.display = 'block';
-	    
+
+        // Set video source
         player.source = {
             type: 'video',
             sources: [
                 {
                     src: rawUrl,
-                    type: 'video/mp4'
+                    type: getVideoMimeType(file.path)
                 }
             ]
         };
 
+        // Set thumbnail
+        player.poster = getVideoThumbnail(file.path) || '';
+
     } else {
 
+        // Remove previous video source
+        player.source = {
+            type: 'video',
+            sources: []
+        };
+
+        // Display photo
         lightboxImage.src = rawUrl;
         lightboxImage.alt = getFileName(file.path);
         lightboxImage.style.display = 'block';
     }
 
+    // Update filename
     lightboxFilename.textContent = '';
 
     const title = document.createElement('strong');
 
     title.textContent =
-        `${isVideo(file.path) ? 'Video' : 'Photo'} #${String(index + 1).padStart(3, '0')}`;
+        `${video ? 'Video' : 'Photo'} #${String(index + 1).padStart(3, '0')}`;
 
     const path = document.createElement('div');
     path.style.marginTop = '1rem';
@@ -678,6 +839,7 @@ function showImage(index) {
 
     lightbox.style.display = 'flex';
 }
+
 
 function nextImage() {
 
