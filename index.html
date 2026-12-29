@@ -428,6 +428,7 @@ function getFileName(path) {
     return path.split('/').pop();
 }
 
+
 function getVideoThumbnail(path) {
 
     const thumbnailPath = path.replace(
@@ -435,13 +436,13 @@ function getVideoThumbnail(path) {
         '.jpg'
     );
 
-    const exists = repositoryTree.some(item =>
+    const thumbnail = repositoryTree.find(item =>
         item.type === 'blob' &&
-        item.path === thumbnailPath
+        item.path.toLowerCase() === thumbnailPath.toLowerCase()
     );
 
-    return exists
-        ? buildRawUrl(thumbnailPath)
+    return thumbnail
+        ? buildRawUrl(thumbnail.path)
         : null;
 }
 
@@ -609,8 +610,18 @@ function renderGallery() {
     });
 	
 	console.log("Current folder:", currentFolder);
-	console.log("Matching media files:", imageList.length);
-	console.log("First matching file:", imageList[0]);
+	
+	console.log('Total media:', imageList.length);
+
+    console.log(
+        'Videos:',
+        imageList.filter(file => isVideo(file.path))
+    );
+    
+    console.log(
+        'Images:',
+        imageList.filter(file => isImage(file.path))
+    );
     	
 	
     folders.sort((a, b) =>
@@ -782,47 +793,36 @@ function showImage(index) {
     const rawUrl = buildRawUrl(file.path);
     const video = isVideo(file.path);
 
-    // Stop previous playback
     player.pause();
 
-    // Hide both media containers
     lightboxImage.style.display = 'none';
-    player.elements.container.style.display = 'none';
 
     if (video) {
 
-        // Show Plyr
-        player.elements.container.style.display = 'block';
-
-        // Set video source
+        // Configure the video source
         player.source = {
             type: 'video',
-            sources: [
-                {
-                    src: rawUrl,
-                    type: getVideoMimeType(file.path)
-                }
-            ]
+            sources: [{
+                src: rawUrl,
+                type: getVideoMimeType(file.path)
+            }],
+            poster: getVideoThumbnail(file.path) || ''
         };
 
-        // Set thumbnail
-        player.poster = getVideoThumbnail(file.path) || '';
+        // Show the Plyr container after updating the source
+        player.elements.container.style.display = 'block';
+
+        console.log('Loading video:', rawUrl);
 
     } else {
 
-        // Remove previous video source
-        player.source = {
-            type: 'video',
-            sources: []
-        };
+        player.elements.container.style.display = 'none';
 
-        // Display photo
         lightboxImage.src = rawUrl;
         lightboxImage.alt = getFileName(file.path);
         lightboxImage.style.display = 'block';
     }
 
-    // Update filename
     lightboxFilename.textContent = '';
 
     const title = document.createElement('strong');
@@ -839,7 +839,6 @@ function showImage(index) {
 
     lightbox.style.display = 'flex';
 }
-
 
 function nextImage() {
 
