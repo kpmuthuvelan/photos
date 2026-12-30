@@ -427,6 +427,18 @@ window.addEventListener('popstate', event => {
 
 /* Utilities */
 
+function closeLightbox() {
+
+    // Stop video playback
+    player.pause();
+
+    // Clear displayed image
+    lightboxImage.removeAttribute('src');
+
+    // Close lightbox
+    lightbox.style.display = 'none';
+}
+
 function isVideo(path) {
     return /\.(mp4|webm)$/i.test(path);
 }
@@ -456,22 +468,7 @@ function getFileName(path) {
 }
 
 
-function getVideoThumbnail(path) {
 
-    const thumbnailPath = path.replace(
-        /\.(avi|mov|mp4|webm|m4v)$/i,
-        '.jpg'
-    );
-
-    const thumbnail = repositoryTree.find(item =>
-        item.type === 'blob' &&
-        item.path.toLowerCase() === thumbnailPath.toLowerCase()
-    );
-
-    return thumbnail
-        ? buildRawUrl(thumbnail.path)
-        : null;
-}
 
 
 /* Load GitHub repository */
@@ -518,15 +515,19 @@ async function loadRepository() {
 
 function openFolder(folderPath, updateHistory = true) {
 
-    currentFolder = folderPath;
-	
-	if (folderPath === currentFolder && updateHistory) {
-		return;
-	}
+    // Avoid duplicate browser history entries
+    if (folderPath === currentFolder && updateHistory) {
+        return;
+    }
 
+    // Update current folder
+    currentFolder = folderPath;
+
+    // Render folder contents
     renderBreadcrumb();
     renderGallery();
 
+    // Enable/disable gallery Back button
     document.getElementById('backBtn').disabled =
         currentFolder === '';
 
@@ -597,15 +598,16 @@ function getVideoThumbnail(path) {
         '.jpg'
     );
 
-    const exists = repositoryTree.some(item =>
+    const thumbnail = repositoryTree.find(item =>
         item.type === 'blob' &&
-        item.path === thumbnailPath
+        item.path.toLowerCase() === thumbnailPath.toLowerCase()
     );
 
-    return exists
-        ? buildRawUrl(thumbnailPath)
+    return thumbnail
+        ? buildRawUrl(thumbnail.path)
         : null;
 }
+
 
 
 /* Render folders and images */
