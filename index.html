@@ -359,8 +359,7 @@ const lightboxVideo = document.getElementById('lightboxVideo');
 
 const supportedExtensions = new Set([
     'jpg', 'jpeg', 'png', 'gif', 'webp',
-    'mp4', 'mov', 'avi', 'webm',
-    'm4v', 'heic', 'heif'
+    'mp4', 'webm', 'heic', 'heif'
 ]);
 
 
@@ -398,10 +397,38 @@ const player = new Plyr('#lightboxVideo', {
 });
 
 
+player.on('loadedmetadata', () => {
+
+    console.log('Video metadata loaded');
+
+    console.log('Duration:', player.duration);
+
+    console.log('Video source:', player.media.currentSrc);
+});
+
+player.on('error', () => {
+
+    console.error('Plyr video error:', {
+        source: player.media.currentSrc,
+        error: player.media.error,
+        networkState: player.media.networkState,
+        readyState: player.media.readyState
+    });
+});
+
+window.addEventListener('popstate', event => {
+
+    const folderPath =
+        new URLSearchParams(window.location.search)
+            .get('folder') || '';
+
+    openFolder(folderPath, false);
+});
+
 /* Utilities */
 
 function isVideo(path) {
-    return /\.(mp4|mov|avi|webm|m4v)$/i.test(path);
+    return /\.(mp4|webm)$/i.test(path);
 }
 
 function isImage(path) {
@@ -471,8 +498,12 @@ async function loadRepository() {
         }
 
         repositoryTree = data.tree;
-
-        openFolder('');
+        
+        const initialFolder =
+            new URLSearchParams(window.location.search)
+                .get('folder') || '';
+        
+        openFolder(initialFolder, false);
 
     } catch (error) {
 
@@ -485,15 +516,37 @@ async function loadRepository() {
 
 /* Open folder */
 
-function openFolder(folderPath) {
+function openFolder(folderPath, updateHistory = true) {
 
     currentFolder = folderPath;
+	
+	if (folderPath === currentFolder && updateHistory) {
+		return;
+	}
 
     renderBreadcrumb();
     renderGallery();
 
     document.getElementById('backBtn').disabled =
         currentFolder === '';
+
+    // Update browser history
+    if (updateHistory) {
+
+        const url = new URL(window.location.href);
+
+        if (folderPath) {
+            url.searchParams.set('folder', folderPath);
+        } else {
+            url.searchParams.delete('folder');
+        }
+
+        history.pushState(
+            { folder: folderPath },
+            '',
+            url
+        );
+    }
 }
 
 /* Breadcrumb */
@@ -861,18 +914,7 @@ function prevImage() {
     showImage(currentIndex);
 }
 
-function closeLightbox() {
 
-    player.pause();
-	
-    lightboxVideo.pause();
-    lightboxVideo.removeAttribute('src');
-    lightboxVideo.load();
-
-    lightboxImage.removeAttribute('src');
-
-    lightbox.style.display = 'none';
-}
 
 lightboxVideo.addEventListener('error', () => {
 
